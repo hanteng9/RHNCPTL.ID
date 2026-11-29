@@ -6085,6 +6085,15 @@ window.checkSubscriptionStatus = function(uid) {
 
     window.__subsUnsub = onSnapshot(doc(db, 'users', uid), (snap) => {
         const data = snap.exists() ? snap.data() : {};
+        // FREE TRIAL 3 HARI (hanya jika dibuka dari APK terpasang): user baru (belum pernah trial & belum pernah berlangganan) otomatis dapat akses 3 hari
+        if (snap.exists() && !snap.metadata.fromCache && (/Android/i.test(navigator.userAgent) && (/; wv\)/.test(navigator.userAgent) || /^android-app:\/\//.test(document.referrer) || !!window.AndroidInterface || !!window.Android)) && !data.trialUsed && !data.subscriptionExpiry && !data.subscriptionStatus && !window.__trialGranting) {
+            window.__trialGranting = true;
+            const trialExp = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+            updateDoc(doc(db, 'users', uid), { subscriptionExpiry: trialExp, subscriptionStatus: 'trial', trialUsed: true, trialStartedAt: new Date().toISOString() })
+                .then(() => { try { window.showSaveSuccess('Free Trial 3 Hari 🎉', 2200, 'Akses penuh aktif selama 3 hari.'); } catch (e) {} })
+                .catch(() => {})
+                .finally(() => { window.__trialGranting = false; });
+        }
         const expiryStr = data.subscriptionExpiry || null;
         const isActive = expiryStr && new Date(expiryStr).getTime() > Date.now();
         window.__subsIsActive = !!isActive;
